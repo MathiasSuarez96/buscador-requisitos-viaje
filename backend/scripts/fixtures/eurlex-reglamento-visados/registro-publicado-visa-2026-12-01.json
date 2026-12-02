@@ -1,0 +1,86 @@
+{
+  "consultado_en": "2026-12-01, ~22:05 hora de Montevideo",
+  "origen": "GET https://buscador-requisitos-viaje.onrender.com/api/destinos",
+  "requisitos": [
+    {
+      "destino": {
+        "_id": "6a87828da8282a4aa6ddfbdd",
+        "pais": "Austria",
+        "codigo_iso": "AT"
+      },
+      "requisito": {
+        "tipo": "visa",
+        "obligatorio": "no",
+        "descripcion": "No requiere visa. 90 días dentro de cualquier período de 180 días en el Espacio Schengen. Requiere pasaje de regreso/continuación.",
+        "fuente": "https://www.iatatravelcentre.com/",
+        "fecha_verificacion": "2026-08-20T00:00:00.000Z",
+        "estado": "confirmado",
+        "_id": "6aaddd0e9f54309f9d82725c"
+      }
+    },
+    {
+      "destino": {
+        "_id": "6a87828da8282a4aa6ddfbdf",
+        "pais": "Croacia",
+        "codigo_iso": "HR"
+      },
+      "requisito": {
+        "tipo": "visa",
+        "obligatorio": "no",
+        "descripcion": "No requiere visa. 90 días dentro de cualquier período de 180 días en el Espacio Schengen. Requiere pasaje de regreso/continuación.",
+        "fuente": "https://www.iatatravelcentre.com/",
+        "fecha_verificacion": "2026-08-20T00:00:00.000Z",
+        "estado": "confirmado",
+        "_id": "6aaddd0e9f54309f9d827280"
+      }
+    },
+    {
+      "destino": {
+        "_id": "6a87828da8282a4aa6ddfbdc",
+        "pais": "Finlandia",
+        "codigo_iso": "FI"
+      },
+      "requisito": {
+        "tipo": "visa",
+        "obligatorio": "no",
+        "descripcion": "No requiere visa. 90 días dentro de cualquier período de 180 días en el Espacio Schengen. Requiere pasaje de regreso/continuación.",
+        "fuente": "https://www.iatatravelcentre.com/",
+        "fecha_verificacion": "2026-08-20T00:00:00.000Z",
+        "estado": "confirmado",
+        "_id": "6aaddd0e9f54309f9d827298"
+      }
+    },
+    {
+      "destino": {
+        "_id": "6a87828da8282a4aa6ddfbe2",
+        "pais": "Francia",
+        "codigo_iso": "FR"
+      },
+      "requisito": {
+        "tipo": "visa",
+        "obligatorio": "no",
+        "descripcion": "No requiere visa. 90 días dentro de cualquier período de 180 días en el Espacio Schengen. Requiere pasaje de regreso/continuación.",
+        "fuente": "https://www.iatatravelcentre.com/",
+        "fecha_verificacion": "2026-08-20T00:00:00.000Z",
+        "estado": "confirmado",
+        "_id": "6aaddd0e9f54309f9d82729e"
+      }
+    },
+    {
+      "destino": {
+        "_id": "6a87828da8282a4aa6ddfbde",
+        "pais": "Portugal",
+        "codigo_iso": "PT"
+      },
+      "requisito": {
+        "tipo": "visa",
+        "obligatorio": "no",
+        "descripcion": "No requiere visa. 90 días dentro de cualquier período de 180 días en el Espacio Schengen. Requiere pasaje de regreso/continuación.",
+        "fuente": "https://www.iatatravelcentre.com/",
+        "fecha_verificacion": "2026-08-20T00:00:00.000Z",
+        "estado": "confirmado",
+        "_id": "6aaddd0e9f54309f9d8272d5"
+      }
+    }
+  ]
+}

@@ -376,7 +376,9 @@ const soloPagUruguai = f => t => (t.includes(URUGUAI) ? f(t) : t);
     const huellaDestinos = async () => JSON.stringify(await col('destinos').find({}).sort({ _id: 1 }).toArray());
     const huella = async () => JSON.stringify(await Promise.all(['destinos', 'propuestas_cambio', 'eventos_propuesta', 'intentos_aplicacion', 'inicios_intento_aplicacion', 'historial_cambios']
       .map(n => col(n).find({}).sort({ _id: 1 }).toArray())));
-    const ACTIVOS = PERFILES.filter(p => !L.PERFILES_AR_BR_CL.includes(p)).map(p => p.nombre);
+    // Los 13 activos antes de este lote (sin los lotes posteriores, que tienen su propia suite).
+    const { PERFILES_VISA_SCHENGEN } = require('../services/propuestas/ciclo/perfiles-visa-schengen-eurlex');
+    const ACTIVOS = PERFILES.filter(p => !L.PERFILES_AR_BR_CL.includes(p) && !PERFILES_VISA_SCHENGEN.includes(p)).map(p => p.nombre);
     assert.equal(ACTIVOS.length, 13);
 
     await sembrar();
