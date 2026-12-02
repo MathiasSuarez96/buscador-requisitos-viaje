@@ -25,7 +25,8 @@
  * solo se ignoran fragmentos de códigos, la fecha de actualización y la paginación. Una nota general
  * nueva → ambiguo. Las filas de OTROS países no se interpretan. Nunca se deduce nada de la ausencia de un dato.
  *
- * - leerPagina(): dos consultas GET (lectura-http-oficial.js), host www.gov.br.
+ * - leerPagina(): dos consultas GET (lectura-http-oficial.js), host www.gov.br, cada una por una conexión
+ *   nueva (connection: close).
  * - extraer(sobre): pura. Campo 'visa' ({ requerida: 'no', dias, cedula: 'ingreso_permitido' }).
  * - normalizarHechos(valores): pura. 'itamaraty-qgrv-hechos-v1'.
  */
@@ -124,7 +125,9 @@ function enlacePdf(html) {
 }
 
 async function leerPagina({ fetch, ahora, timeoutMs } = {}) {
-  const op = { hosts: [HOST_OFICIAL], agente: AGENTE, fetch, ahora, ...(timeoutMs === undefined ? {} : { timeoutMs }) };
+  // Conexión nueva por consulta: desde el runner de GitHub, pedir el PDF por la conexión de la página da
+  // ECONNRESET (diagnóstico del 01/12/2026, docs/diagnostico-red-itamaraty.md).
+  const op = { hosts: [HOST_OFICIAL], agente: AGENTE, fetch, ahora, conexionNueva: true, ...(timeoutMs === undefined ? {} : { timeoutMs }) };
   const pagina = await leerPaginaOficial({ ...op, url: URL_PAGINA });
   if (pagina.tipo === 'fallo') return pagina;
   const e = enlacePdf(pagina.html);

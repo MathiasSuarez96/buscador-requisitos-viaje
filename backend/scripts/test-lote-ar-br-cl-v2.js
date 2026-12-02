@@ -258,6 +258,38 @@ const soloPagUruguai = f => t => (t.includes(URUGUAI) ? f(t) : t);
     assert.equal((await leerCon(ADS.ar, { [FA.URL_PAGINA]: [() => new Response(null, { status: 302, headers: { location: 'https://ejemplo.invalid/' } })] })).motivo, 'redireccion_fuera_del_sitio');
     assert.equal((await leerPaginaOficial({ url: PDF_URL, hosts: ['www.gov.br'], agente: 'x', contenido: 'pdf', fetch: async () => pdf(PDF)() })).html.length, PDF.length, 'el PDF se lee byte a byte');
     await assert.rejects(leerPaginaOficial({ url: PDF_URL, hosts: ['www.gov.br'], agente: 'x', contenido: 'otro', fetch: async () => pdf(PDF)() }), /contenido desconocido/);
+    // Diagnóstico desde el runner de GitHub (01/12/2026, docs/diagnostico-red-itamaraty.md): pedir el PDF
+    // por la conexión keep-alive de la página da ECONNRESET. Simulación: una consulta por una conexión
+    // reutilizada (sin «connection: close» en la anterior ni en ella) se corta como en el runner.
+    {
+      const cabeceras = [];
+      const comoRunner = () => {
+        let reutilizable = false;
+        return async (u, o) => {
+          cabeceras.push(o.headers.connection ?? null);
+          const nueva = o.headers.connection === 'close';
+          if (reutilizable && !nueva) throw Object.assign(new TypeError('fetch failed'), { cause: Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' }) });
+          reutilizable = !nueva;
+          return (u === FB.URL_PAGINA ? html(BRP) : pdf(PDF))();
+        };
+      };
+      const l = await ADS.br.leer({ fetch: comoRunner(), ahora: () => T0 });
+      assert.equal(l.tipo, 'hechos', `BR con la red del runner: ${l.motivo}`);
+      assert.deepEqual(cabeceras, ['close', 'close'], 'BR: página y PDF, cada uno por una conexión nueva');
+      assert.deepEqual([l.hechos, l.hechos_hash], [lect.br.hechos, lect.br.hechos_hash], 'BR: mismos hechos que con conexión reutilizada');
+      // Control: sin la opción, la misma red corta el PDF (como el adaptador anterior en el runner).
+      const sinOpcion = comoRunner();
+      await sinOpcion(FB.URL_PAGINA, { headers: {} });
+      await assert.rejects(sinOpcion(PDF_URL, { headers: {} }), e => e.cause.code === 'ECONNRESET');
+      const r = await leerPaginaOficial({ url: PDF_URL, hosts: ['www.gov.br'], agente: 'x', contenido: 'pdf', fetch: async (u, o) => { assert.equal(o.headers.connection, undefined); return sinOpcion(u, o); } });
+      assert.deepEqual([r.tipo, r.motivo], ['fallo', 'red:ECONNRESET'], 'sin conexión nueva: fuente_no_disponible como en el runner');
+      // Las demás fuentes no cambian sus cabeceras (solo Itamaraty pide conexión nueva).
+      for (const k of ['ar', 'ard', 'cl']) {
+        const rutas = RUTAS(); const vistas = [];
+        const l2 = await ADS[k].leer({ fetch: async (u, o) => { vistas.push(o.headers.connection); return rutas[u].shift()(); }, ahora: () => T0 });
+        assert.deepEqual([l2.tipo, l2.hechos_hash, vistas.every(v => v === undefined)], ['hechos', lect[k].hechos_hash, true], `${k}: sin connection: close`);
+      }
+    }
 
     // ---- 3. Perfiles ----
     const HOY = fechaMontevideo(T0);

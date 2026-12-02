@@ -52,6 +52,10 @@ async function leerCuerpoLimitado(res, maximo) {
 
 /**
  * opciones: { url, hosts (lista de hosts oficiales), agente, timeoutMs, bytesMaximos, fetch, ahora, contenido }
+ * conexionNueva: true pide cada consulta (también cada redirección) por una conexión TCP nueva, con la
+ * cabecera HTTP estándar «connection: close». Por defecto no se envía (comportamiento de siempre). Lo usa
+ * Itamaraty: desde el runner de GitHub, la segunda consulta por la conexión reutilizada recibe
+ * ECONNRESET (docs/diagnostico-red-itamaraty.md). No cambia TLS, el agente ni el host.
  * contenido: 'html' (por defecto, como siempre), 'json' o 'pdf'. Cada uno exige SU content-type; si no
  * coincide, el motivo sigue siendo 'no_html' (código cerrado de H3.3: «no es el contenido esperado»).
  * El PDF se devuelve en latin1 (un carácter por byte: no se pierde ningún byte del original).
@@ -62,7 +66,7 @@ const CONTENIDOS = Object.freeze({
   pdf: { accept: 'application/pdf', tipo: /^application\/pdf\b/i, decodificar: b => Buffer.from(b).toString('latin1') }
 });
 async function leerPaginaOficial({ url: inicial, hosts, agente, timeoutMs = 20000, bytesMaximos = 3 * 1024 * 1024,
-  fetch: f = globalThis.fetch, ahora = () => new Date(), contenido = 'html' }) {
+  fetch: f = globalThis.fetch, ahora = () => new Date(), contenido = 'html', conexionNueva = false }) {
   const c = CONTENIDOS[contenido];
   if (!c) throw new TypeError(`leerPaginaOficial: contenido desconocido ${JSON.stringify(contenido)}.`);
   const oficial = u => u !== null && u.protocol === 'https:' && hosts.includes(u.hostname) && !u.username && !u.password && u.port === '';
@@ -76,7 +80,7 @@ async function leerPaginaOficial({ url: inicial, hosts, agente, timeoutMs = 2000
   for (let saltos = 0; ; saltos++) {
     let res;
     try {
-      res = await f(url, { method: 'GET', redirect: 'manual', signal, headers: { 'user-agent': agente, accept: c.accept } });
+      res = await f(url, { method: 'GET', redirect: 'manual', signal, headers: { 'user-agent': agente, accept: c.accept, ...(conexionNueva === true ? { connection: 'close' } : {}) } });
     } catch (e) {
       return fallo(motivoTransporte(e));
     }
