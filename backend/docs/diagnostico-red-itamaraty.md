@@ -52,10 +52,7 @@ Con la línea de `conexionNueva` quitada, la suite falla («BR con la red del ru
 
 ## Pendiente (requiere autorización)
 
-Publicar la corrección en main y luego, siguiendo `docs/lote-ar-br-cl.md`:
-1. Correr un informe con `itamaraty-br-visa` agregado a `PERFILES_CICLO` (17 perfiles).
-2. Si el resultado es `cambio_aplicable`, cargar la política `itamaraty-br-visa-uy@1` conservando las 11 vigentes.
-3. Aplicar y verificar la API.
-4. Repetir la corrida para confirmar que no escribe de nuevo.
-
-Hasta entonces, Brasil sigue fuera del ciclo.
+Bloque BR de `docs/activacion-br-eurlex.md`. No se publica otra rama de diagnóstico. La comprobación
+del ciclo completo desde GitHub es el informe real después del push autorizado, antes de aplicar. La
+política de Brasil es la número 12 sobre las 11 vigentes (13 si EUR-Lex se activa antes). Hasta
+entonces, Brasil sigue fuera del ciclo.
