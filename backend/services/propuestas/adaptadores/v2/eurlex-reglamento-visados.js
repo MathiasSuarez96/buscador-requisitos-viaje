@@ -7,6 +7,6 @@ const F = require('../../fuentes/eurlex-reglamento-visados');
 const { crearAdaptadorHechosV2 } = require('./fabrica-adaptador-hechos');
 
 module.exports = crearAdaptadorHechosV2({
-  nombre: 'eurlex-reglamento-visados', version: '1', fuenteNombre: F.FUENTE_NOMBRE, url: F.URL_PAGINA, esquema: F.ESQUEMA_HECHOS,
+  nombre: 'eurlex-reglamento-visados', version: '2', fuenteNombre: F.FUENTE_NOMBRE, url: F.URL_PAGINA, esquema: F.ESQUEMA_HECHOS,
   campos: F.CAMPOS, leerPagina: F.leerPagina, extraer: F.extraer, normalizarHechos: F.normalizarHechos
 });

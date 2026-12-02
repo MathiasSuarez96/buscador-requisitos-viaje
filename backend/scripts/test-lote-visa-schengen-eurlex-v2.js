@@ -61,6 +61,19 @@ const SECCION_2 = TX.match(/<p class="title-gr-seq-level-2"[^>]*>2\.\s+<span cla
 const D90 = `INFERIORES A 90${NB}DÍAS`, D180 = `POR PERÍODO DE 180${NB}DÍAS`;
 const trasAnexoII = (t, de, a) => { const i = t.indexOf(ANEXO_II); return t.slice(0, i) + t.slice(i).replace(de, a); };
 const sinUruguay = TX.replace(URUGUAY, '');
+// Busca un texto del documento admitiendo cualquier espacio (el original usa espacios duros).
+const conEspacios = t => new RegExp(t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+'));
+const HASH_HECHOS = 'c98096ab529566758d0ca4f3fab232965b0eee3d04dc49b4213ce24815d91f6e'; // fixtures y lectura real del 01/12/2026
+// Norma operativa (artículo 4, apartado 1) tal como la lee el extractor, y el texto con otra duración.
+const A41 = 'Los nacionales de los terceros países enumerados en la lista del anexo II estarán exentos de la obligación prevista en el artículo 3, apartado 1, para estancias no superiores a 90 días por período de 180 días.';
+const conArt4 = dias => { const t = TX.replace(/(no superiores a\s)90(\sdías)/, `$1${dias}$2`); assert.notEqual(t, TX); return t; };
+const ART5 = TX.match(/<div class="eli-subdivision" id="art_5">/)[0];
+// Cambia la primera nota al pie que cita el Anexo II.
+const conNotaAnexo = cambiar => {
+  const i = TX.indexOf(ANEXO_II), id = TX.slice(i).match(/href="#(E\d{4})"/)[1];
+  const nota = [...TX.matchAll(/<p class="footnote">[\s\S]*?<\/p>/g)].map(m => m[0]).find(n => n.includes(`id="${id}"`));
+  return TX.replace(nota, cambiar(nota));
+};
 
 (async () => {
   let rs, servidor;
@@ -69,15 +82,41 @@ const sinUruguay = TX.replace(URUGUAY, '');
     assert.equal(TX.split(URUGUAY).length, 2, 'fixture: una sola entrada de Uruguay');
     assert.deepEqual(F.versionVigente(FICHA), { version: '20251230', enlace: URL_TX });
     const e0 = F.extraer(sobre(TX));
-    assert.deepEqual([e0.estado, e0.campos.visa.valor], ['ok', { requerida: 'no', estancia_dias: 90, periodo_dias: 180 }]);
-    assert.deepEqual(e0.campos.visa.evidencia, ['Anexo II · 1. ESTADOS · Uruguay',
-      'LISTA DE TERCEROS PAÍSES CUYOS NACIONALES ESTÁN EXENTOS DE LA OBLIGACIÓN DE VISADO PARA CRUZAR LAS FRONTERAS EXTERIORES DE LOS ESTADOS MIEMBROS PARA ESTANCIAS INFERIORES A 90 DÍAS POR PERÍODO DE 180 DÍAS',
-      '02018R1806 — ES — 30.12.2025 — 009.001']);
+    assert.deepEqual([e0.estado, e0.campos.visa.valor], ['ok', { requerida: 'no', estancia_dias: 90, periodo_dias: 180, excepcion_remunerada: 'art_6_3' }]);
+    assert.deepEqual(e0.campos.visa.evidencia, ['Anexo II · 1. ESTADOS · Uruguay', A41, F.ART6_3, '02018R1806 — ES — 30.12.2025 — 009.001']);
     assert.ok(e0.campos.visa.evidencia.every(e => e.length <= 240), 'evidencia dentro del límite de auditoría');
-    assert.equal(F.extraer(sobre(TX.replace(D90, D90.replace('90', '60')))).campos.visa.valor.estancia_dias, 60, 'la duración se captura, no se supone');
-    // Controles positivos: cambios en filas de OTROS países no afectan.
-    assert.equal(F.extraer(sobre(TX.replace('<p class="norm">Venezuela</p>', '<p class="norm">Venezuela <a href="#E0099">(20)</a></p>'))).estado, 'ok', 'nota en otro país');
+    // La lista cerrada corresponde exactamente al documento revisado (no se regenera sola).
+    const { version: _v, revisado: _r, nota: _n, ...conocidas } = require('../services/propuestas/fuentes/textos-conocidos/eurlex-reglamento-2018-1806.json');
+    assert.deepEqual(F.huellasConocidas(TX), conocidas, 'huellas = texto consolidado 30.12.2025 revisado');
+    assert.deepEqual(Object.values(conocidas).map(l => l.length), [295, 81, 20]);
+    // La duración sale de la norma operativa (artículo 4.1), cotejada con el título del anexo.
+    const x60 = F.extraer(sobre(conArt4(60).replace(D90, D90.replace('90', '60')))).campos.visa;
+    assert.deepEqual([x60.estado, x60.valor?.estancia_dias], ['ok', 60], 'artículo 4 y anexo a 60: se captura, no se supone');
+    // Controles positivos con el documento vigente: partes que no sostienen el dato de Uruguay.
+    for (const [nombre, h] of [
+      ['otro país agregado al Anexo I', TX.replace(ANEXO_II, `<p class="norm">Narnia</p>${ANEXO_II}`)],
+      ['Anexo IV (tabla de correspondencias) cambiado', TX.replace(/TABLA DE CORRESPONDENCIAS/, 'TABLA DE CORRESPONDENCIAS ACTUALIZADA')],
+      ['aviso de documentación de EUR-Lex cambiado', TX.replace(conEspacios('Este texto es exclusivamente un instrumento de documentación'), 'Este texto es solamente un instrumento de documentación')]
+    ]) {
+      assert.notEqual(h, TX, `${nombre}: la mutación se aplicó`);
+      assert.deepEqual(F.extraer(sobre(h)).campos.visa.valor, e0.campos.visa.valor, nombre);
+    }
     const MUT = [
+      // Revisión Codex 01/12: los dos falsos confirmados (con el extractor de 24c89b0 daban ok/90).
+      ['Codex A: artículo 4 a 30 días, anexo a 90', conArt4(30), 'condicionada'],
+      ['Codex B: condición general nueva junto a Uruguay', TX.replace(URUGUAY, `${URUGUAY}<p class="norm">La exención de este anexo solo se aplica a titulares de pasaportes biométricos.</p>`), 'condicionada'],
+      ['condición general sin punto ni mención del anexo', TX.replace(URUGUAY, `${URUGUAY}<p class="norm">Solo titulares de pasaportes biométricos</p>`), 'condicionada'],
+      ['título del anexo a 60, artículo 4 a 90', TX.replace(D90, D90.replace('90', '60')), 'condicionada'],
+      ['artículo 4 con otro período', TX.replace(/(no superiores a\s90\sdías por período de\s)180/, '$1365'), 'condicionada'],
+      ['artículo 4 con otra redacción', TX.replace(conEspacios('estarán exentos de la obligación prevista en el artículo 3, apartado 1, para estancias'), 'podrán quedar exentos de la obligación prevista en el artículo 3, apartado 1, para estancias'), 'no_reconocido'],
+      ['condición nueva en la parte dispositiva', TX.replace(ART5, `${ART5}<p class="norm">Los nacionales de los terceros países del anexo II deberán presentar un billete de vuelta.</p>`), 'condicionada'],
+      ['excepción conocida suprimida (artículo 6.1.a)', TX.replace(conEspacios('los titulares de pasaportes diplomáticos, pasaportes de servicio u oficiales, o pasaportes especiales;'), ''), 'condicionada'],
+      ['artículo 6.3 con otra redacción', TX.replace(conEspacios('ejerzan una actividad remunerada durante su estancia'), 'ejerzan cualquier actividad durante su estancia'), 'no_reconocido'],
+      ['nota citada por el Anexo II cambiada', conNotaAnexo(t => t.replace(/<\/p>$/, ' Se aplica también a todos los países del anexo.</p>')), 'condicionada'],
+      ['nota citada por el Anexo II ausente', conNotaAnexo(() => ''), 'no_reconocido'],
+      ['nota en la entrada de otro país (va a revisión: costo aceptado)', TX.replace('<p class="norm">Venezuela</p>', '<p class="norm">Venezuela <a href="#E0001">(20)</a></p>'), 'condicionada'],
+      ['artículo 4.1 repetido con otra duración', TX.replace(ART5, `<div class="norm"><div class="norm inline-element">${A41.replace('90 días', '30 días')}</div></div>${ART5}`), 'sin_evidencia'],
+      ['artículo 4 repetido',TX.replace(ART5, `${ART5.replace('art_5', 'art_4')}`), 'no_reconocido'],
       ['Uruguay con llamada a nota', TX.replace(URUGUAY, '<p class="norm">Uruguay <a href="#E0099">(20)</a></p>'), 'condicionada'],
       ['Uruguay con marca de modificación en la misma línea', TX.replace(URUGUAY, '<p class="norm">Uruguay ◄</p>'), 'condicionada'],
       ['Uruguay en otra clase de párrafo', TX.replace(URUGUAY, '<p class="footnote">Uruguay</p>'), 'condicionada'],
@@ -129,8 +168,22 @@ const sinUruguay = TX.replace(URUGUAY, '');
     // ---- 2. Adaptador ----
     const lr = await leer(lectura());
     assert.deepEqual([lr.tipo, lr.url, lr.fuente_nombre, lr.hechos], ['hechos', F.URL_PAGINA, F.FUENTE_NOMBRE,
-      { esquema: 'eurlex-reglamento-2018-1806-hechos-v1', contexto: { nacionalidad: 'UY' }, lista: 'anexo_ii_exentos', visado_requerido: 'no', estancia_corta: { dias: 90, periodo_dias: 180 } }]);
-    assert.equal(lr.hechos_hash, '5dbaea5a9a886461258373307f02dc5379c94e9f354559691db664289a679c5e', 'mismo hash que la lectura real del 01/12/2026');
+      { esquema: 'eurlex-reglamento-2018-1806-hechos-v2', contexto: { nacionalidad: 'UY' }, lista: 'anexo_ii_exentos', norma: 'articulo_4_1', visado_requerido: 'no',
+        estancia_corta: { dias: 90, periodo_dias: 180 }, excepcion_actividad_remunerada: 'cada_estado_puede_exigir_visado' }]);
+    assert.equal(lr.hechos_hash, HASH_HECHOS, 'mismo hash que la lectura real');
+    // HTTP 200 que no es el documento (p. ej. un desafío de JavaScript): fuente no disponible, no ambigua,
+    // y nada se publica. No se intenta resolver el desafío.
+    const DESAFIO = '<!DOCTYPE html><html><head><script src="/challenge.js"></script></head><body><noscript>Please enable JavaScript to continue.</noscript></body></html>';
+    for (const [nombre, r] of [['ficha', [[F.URL_PAGINA, okHtml(DESAFIO)]]], ['texto', lectura(FICHA, DESAFIO)]]) {
+      const l = await leer(r);
+      assert.deepEqual([l.tipo, l.motivo], ['no_disponible', 'no_html'], `desafío en la ${nombre}`);
+    }
+    // Respuesta real observada el 02/12/2026 02:02Z desde Uruguay: 202 + x-amzn-waf-action: challenge.
+    const waf = () => new Response(DESAFIO, { status: 202, headers: { 'content-type': 'text/html; charset=UTF-8', 'x-amzn-waf-action': 'challenge' } });
+    for (const r of [[[F.URL_PAGINA, waf]], lectura(FICHA, waf)]) {
+      const l = await leer(r);
+      assert.deepEqual([l.tipo, l.motivo], ['no_disponible', 'http_202'], 'desafío WAF (202): fuente no disponible');
+    }
     assert.deepEqual([lr.diagnostico.url_final, lr.diagnostico.ficha.http_status], [URL_TX, 200]);
     const fichaCaida = await leer([[F.URL_PAGINA, caida]]), textoCaido = await leer(lectura(FICHA, caida));
     assert.deepEqual([fichaCaida.tipo, fichaCaida.motivo, textoCaido.tipo, textoCaido.motivo], ['no_disponible', 'http_503', 'no_disponible', 'http_503']);
@@ -151,6 +204,11 @@ const sinUruguay = TX.replace(URUGUAY, '');
     assert.equal(ad.compatibilidad(otros({ ...lr.hechos, lista: 'anexo_i_sometidos' })).codigo, 'hechos_guardados_no_canonicos');
     assert.equal(ad.compatibilidad(otros({ ...lr.hechos, visado_requerido: 'si' })).codigo, 'hechos_guardados_no_canonicos');
     assert.equal(ad.compatibilidad(otros({ ...lr.hechos, contexto: { nacionalidad: 'AR' } })).codigo, 'hechos_guardados_no_canonicos');
+    assert.equal(ad.compatibilidad(otros({ ...lr.hechos, norma: 'titulo_anexo_ii' })).codigo, 'hechos_guardados_no_canonicos');
+    const { excepcion_actividad_remunerada: _x, ...sinExcepcion } = lr.hechos;
+    assert.equal(ad.compatibilidad(otros(sinExcepcion)).codigo, 'hechos_guardados_no_canonicos', 'sin el artículo 6.3 no se respalda la descripción');
+    const v1 = { esquema: 'eurlex-reglamento-2018-1806-hechos-v1', contexto: { nacionalidad: 'UY' }, lista: 'anexo_ii_exentos', visado_requerido: 'no', estancia_corta: { dias: 90, periodo_dias: 180 } };
+    assert.equal(ad.compatibilidad(otros(v1)).codigo, 'esquema_hechos_no_soportado', 'los hechos de 24c89b0 (solo anexo) ya no se aceptan');
 
     // ---- 3. Perfiles ----
     const HOY = fechaMontevideo(T0);
@@ -158,8 +216,8 @@ const sinUruguay = TX.replace(URUGUAY, '');
     assert.ok(S.PERFILES_VISA_SCHENGEN.every(p => PERFILES.includes(p) && clavePolitica(p) === 'eurlex-reglamento-visados-uy@1' && p.requisito.tipo === 'visa'));
     assert.deepEqual(S.PERFILES_VISA_SCHENGEN[0].campos_autorizados, ['obligatorio', 'descripcion', 'fuente'], 'no toca el estado');
     const desc = S.descripcionVisaSchengen(lr.hechos);
-    assert.equal(desc, 'Según el Reglamento (UE) 2018/1806, Uruguay figura en la lista de terceros países cuyos nacionales están exentos de la obligación de visado para cruzar las fronteras exteriores de los Estados miembros, para estancias inferiores a 90 días por período de 180 días (Anexo II). Para estancias más largas, o para trabajar, consultar la fuente oficial.', 'descripción canónica exacta');
-    assert.ok(!/pasaje|regreso|continuación|pasaporte/i.test(desc), 'sin lo que la fuente no dice');
+    assert.equal(desc, 'Según el Reglamento (UE) 2018/1806 (artículo 4, apartado 1, y anexo II), los nacionales de Uruguay están exentos de la obligación de visado para cruzar las fronteras exteriores de los Estados miembros en estancias no superiores a 90 días por período de 180 días. El mismo reglamento permite a cada Estado miembro exceptuar de esa exención a quienes ejerzan una actividad remunerada durante su estancia. Para trabajar, estudiar, residir o permanecer más tiempo, consultar las normas aplicables del país de destino.', 'descripción canónica exacta');
+    assert.ok(!/pasaje|regreso|continuación|pasaporte|autoriza|permite (trabajar|estudiar|residir)/i.test(desc), 'sin lo que la fuente no dice ni autorización para trabajar, estudiar o residir');
     for (const p of S.PERFILES_VISA_SCHENGEN) {
       const pub = reqPub(p.destino.codigo_iso).requisito;
       assert.equal(pub.fuente, 'https://www.iatatravelcentre.com/', `${p.nombre}: hoy cita IATA`);
@@ -315,11 +373,23 @@ const sinUruguay = TX.replace(URUGUAY, '');
     const frAntes = JSON.stringify(await visaApi('FR'));
     const d1 = await correr('eurlex-visa-fr', conLote, [...lectura(), ...lectura(FICHA, MUT[0][1])]);
     assert.deepEqual([d1.codigo, d1.registro.resultado, d1.registro.estado_propuesta], [3, 'extraccion_ambigua', 'revision_requerida'], d1.lineas.join('\n'));
-    // Otra duración en las dos lecturas de H3.3 (como la suite AR/BR/CL): la propuesta queda obsoleta.
-    const TX60 = TX.replace(D90, D90.replace('90', '60'));
+    // Otra duración coherente (artículo 4 y anexo a 60) en las dos lecturas de H3.3: la propuesta queda obsoleta.
+    const TX60 = conArt4(60).replace(D90, D90.replace('90', '60'));
     const d2 = await correr('eurlex-visa-pt', conLote, [...lectura(), ...lectura(FICHA, TX60), ...lectura(FICHA, TX60)]);
     assert.deepEqual([d2.codigo, d2.registro.resultado, d2.registro.estado_propuesta], [3, 'fuente_cambio', 'obsoleta'], `segunda lectura con otra duración\n${d2.lineas.join('\n')}`);
     assert.equal(JSON.stringify(await visaApi('FR')), frAntes, 'segunda lectura ambigua: nada publicado');
+    // Los dos casos de Codex aparecidos recién en la revalidación de H3.3: revisión, nada publicado.
+    for (const [perfil, iso, mut] of [['eurlex-visa-at', 'AT', MUT[0][1]], ['eurlex-visa-hr', 'HR', MUT[1][1]]]) {
+      const antes = JSON.stringify(await visaApi(iso));
+      const r = await correr(perfil, conLote, [...lectura(), ...lectura(FICHA, mut)]);
+      assert.deepEqual([r.codigo, r.registro.resultado, r.registro.estado_propuesta], [3, 'extraccion_ambigua', 'revision_requerida'], `${perfil}: ${r.lineas.join('\n')}`);
+      assert.equal(JSON.stringify(await visaApi(iso)), antes, `${perfil}: condición en la revalidación, nada publicado`);
+    }
+    // Página de desafío en la revalidación: fuente no disponible, nada publicado (no se usa la lectura anterior).
+    await sembrar();
+    const rd = await correr('eurlex-visa-fi', conLote, [...lectura(), [F.URL_PAGINA, okHtml('<html><body><script src="/challenge.js"></script></body></html>')]]);
+    assert.deepEqual([rd.codigo, rd.registro.estado_propuesta], [4, 'aprobada'], rd.lineas.join('\n'));
+    assert.equal((await visaApi('FI')).fuente, 'https://www.iatatravelcentre.com/', 'desafío en la revalidación: nada publicado');
     assert.equal((await visaApi('PT')).fuente, 'https://www.iatatravelcentre.com/', 'segunda lectura distinta: nada publicado');
 
     assert.equal(globalThis.__SOLO_LOOPBACK__.bloqueados.length, 0, 'ninguna conexión externa');
