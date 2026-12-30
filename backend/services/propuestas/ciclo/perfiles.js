@@ -11,8 +11,9 @@ const { PERFILES_ETIAS } = require('./perfiles-etias-schengen');
 const { PERFILES_AR_BR_CL } = require('./perfiles-ar-br-cl');
 const { PERFILES_VISA_SCHENGEN } = require('./perfiles-visa-schengen-eurlex');
 const { thVisa } = require('./perfil-embajada-tailandia');
+const { cnVisa, cnPasaporte } = require('./perfiles-china');
 
-const PERFILES = Object.freeze([checkmig, gb.visa, gb.eta, alemania, procedencia.gbPasaporte, procedencia.itVisa, procedencia.itPasaporte, ...PERFILES_ETIAS, ...PERFILES_AR_BR_CL, ...PERFILES_VISA_SCHENGEN, thVisa]);
+const PERFILES = Object.freeze([checkmig, gb.visa, gb.eta, alemania, procedencia.gbPasaporte, procedencia.itVisa, procedencia.itPasaporte, ...PERFILES_ETIAS, ...PERFILES_AR_BR_CL, ...PERFILES_VISA_SCHENGEN, thVisa, cnVisa, cnPasaporte]);
 const clavePolitica = p => `${p.politica.nombre}@${p.politica.version}`;
 
 if (new Set(PERFILES.map(p => p.nombre)).size !== PERFILES.length) throw new Error('perfiles: nombres repetidos.');
