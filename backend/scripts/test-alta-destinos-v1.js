@@ -48,7 +48,8 @@ const FALSOS = [
   ['nota 1 restringida a pasaportes biométricos', NOTA_BIOMETRICA, 'estancia', 'no_reconocido'],
   ['nota 1 con una condición agregada al final', LISTA.replace('in den betroffenen Staaten.', 'in den betroffenen Staaten. Dies gilt nur für Inhaber biometrischer Pässe.'), 'estancia', 'no_reconocido']
 ];
-const ENTRADA = JSON.parse(readFileSync(path.join(__dirname, '..', 'config', 'altas-destinos.json'), 'utf8'));
+const CONFIGURADA = JSON.parse(readFileSync(path.join(__dirname, '..', 'config', 'altas-destinos.json'), 'utf8'));
+const ENTRADA = { ...CONFIGURADA, destinos: CONFIGURADA.destinos.filter(d => d.codigo_iso === 'DE') };
 
 (async () => {
   let rs, servidor;
@@ -155,7 +156,7 @@ const ENTRADA = JSON.parse(readFileSync(path.join(__dirname, '..', 'config', 'al
     const alta = async (e, respuestas) => {
       cola = [...respuestas];
       const lineas = [];
-      const codigo = await ALTA.ejecutarReal(e, l => lineas.push(l), { conexion, usuariosAutenticados: async () => [{ user: 'ciclo-proceso', db: 'admin' }], fetch: fuente, uuid: () => crypto.randomUUID(), resumen: l => resumen.push(l) });
+      const codigo = await ALTA.ejecutarReal(e, l => lineas.push(l), { conexion, entrada: ENTRADA, usuariosAutenticados: async () => [{ user: 'ciclo-proceso', db: 'admin' }], fetch: fuente, uuid: () => crypto.randomUUID(), resumen: l => resumen.push(l) });
       assert.equal(cola.length, 0, 'respuestas sin consumir');
       assert.ok(!/SECRETO|mongodb\+srv/.test(lineas.join('\n')));
       const regs = lineas.filter(l => l.startsWith('REGISTRO_ALTA ')).map(l => JSON.parse(l.slice('REGISTRO_ALTA '.length)));
@@ -188,7 +189,7 @@ const ENTRADA = JSON.parse(readFileSync(path.join(__dirname, '..', 'config', 'al
     for (const [nombre, h] of FALSOS) {
       cola = [okHtml(h), okHtml(h)];
       const lineas = [];
-      const codigo = await ALTA.ejecutarReal(env([CO_AUT, DE_ALTA]), l => lineas.push(l), { conexion, usuariosAutenticados: async () => [{ user: 'ciclo-proceso', db: 'admin' }], fetch: fuente, uuid: () => crypto.randomUUID() });
+      const codigo = await ALTA.ejecutarReal(env([CO_AUT, DE_ALTA]), l => lineas.push(l), { conexion, entrada: ENTRADA, usuariosAutenticados: async () => [{ user: 'ciclo-proceso', db: 'admin' }], fetch: fuente, uuid: () => crypto.randomUUID() });
       const g = JSON.parse(lineas.find(l => l.startsWith('REGISTRO_ALTA ')).slice('REGISTRO_ALTA '.length));
       assert.deepEqual([codigo, g.resultado, g.motivo], [3, 'revision_humana', 'lectura_ambigua'], nombre);
     }
@@ -279,7 +280,13 @@ const ENTRADA = JSON.parse(readFileSync(path.join(__dirname, '..', 'config', 'al
 
     // --simular con el extracto: sin base ni red.
     const sim = spawnSync(process.execPath, ['--require', path.join(__dirname, 'preload-solo-loopback.js'), path.join(__dirname, 'alta-destinos-v1.js'), '--simular', '--html', FX], { encoding: 'utf8', timeout: 60000 });
-    assert.equal(sim.status, 0, sim.stdout + sim.stderr);
+    if (CONFIGURADA.destinos.some(d => d.codigo_iso === 'VN')) {
+      assert.equal(sim.status, 3, sim.stdout + sim.stderr);
+      assert.match(sim.stdout, /Alta VN[\s\S]*RESULTADO: revision_humana/,
+        'el extracto alemán no respalda un alta de Vietnam');
+    } else {
+      assert.equal(sim.status, 0, sim.stdout + sim.stderr);
+    }
     assert.match(sim.stdout, /RESULTADO: alta_aplicable[\s\S]*visa: obligatorio=no estado=confirmado/);
     assert.match(sim.stderr + sim.stdout, /SOLO-LOOPBACK permitidos=0 destinos=\[\] bloqueados=0/);
     const ayuda = spawnSync(process.execPath, ['--require', path.join(__dirname, 'preload-solo-loopback.js'), path.join(__dirname, 'alta-destinos-v1.js'), '--borrar'], { encoding: 'utf8', timeout: 60000 });

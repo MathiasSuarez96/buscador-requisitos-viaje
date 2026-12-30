@@ -1,5 +1,5 @@
 // Alta de España (ES) desde EUR-Lex, PREPARADA como operación separada (no activada):
-//  1. La entrada real (config/altas-destinos.json) sigue solo con DE; una entrada explícita con ES valida.
+//  1. España queda fuera de la entrada real; una entrada explícita con ES valida.
 //  2. Construcción: visa confirmada con la descripción del lote; los otros cinco tipos en 'verificar'.
 //  3. Política propia alta-eurlex-espana@1: las 11 vigentes no la habilitan.
 //  4. Mongo efímero + GET /api/destinos: informe sin escrituras; condición nueva, desafío y lecturas
@@ -39,7 +39,7 @@ const cola = respuestas => { const c = [...respuestas]; const f = async u => { c
   try {
     // ---- 1. Entrada ----
     const real = JSON.parse(readFileSync(path.join(__dirname, '..', 'config', 'altas-destinos.json'), 'utf8'));
-    assert.deepEqual(real.destinos.map(d => d.codigo_iso), ['DE'], 'España NO está en la entrada real: no se activa sola');
+    assert.ok(!real.destinos.some(d => d.codigo_iso === 'ES'), 'España NO está en la entrada real: no se activa sola');
     const ENTRADA = { version: 'altas-destinos-v1', destinos: [{ codigo_iso: 'ES', pais: 'España', perfil_alta: 'eurlex-espana' }] };
     const [objetivo] = A.validarEntrada(ENTRADA);
     assert.deepEqual([objetivo.codigo_iso, objetivo.pais, objetivo.perfil.nombre], ['ES', 'España', 'eurlex-espana']);

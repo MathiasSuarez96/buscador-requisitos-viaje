@@ -4,9 +4,10 @@
  */
 const alemania = require('./perfil-alta-alemania');
 const espana = require('./perfil-alta-espana');
+const vietnam = require('./perfil-alta-vietnam');
 
-// España: preparado, NO activado (no figura en config/altas-destinos.json ni hay política cargada).
-const PERFILES_ALTA = Object.freeze([alemania, espana]);
+// España queda fuera de la entrada. Vietnam requiere su política autorizada para crear el destino.
+const PERFILES_ALTA = Object.freeze([alemania, espana, vietnam]);
 const clavePolitica = p => `${p.politica.nombre}@${p.politica.version}`;
 
 module.exports = { PERFILES_ALTA, clavePolitica, POLITICAS_ALTA: Object.freeze(PERFILES_ALTA.map(clavePolitica)) };

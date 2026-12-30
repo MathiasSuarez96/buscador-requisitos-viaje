@@ -1,6 +1,7 @@
 {
   "version": "altas-destinos-v1",
   "destinos": [
-    { "codigo_iso": "DE", "pais": "Alemania", "perfil_alta": "auswaertiges-amt-alemania" }
+    { "codigo_iso": "DE", "pais": "Alemania", "perfil_alta": "auswaertiges-amt-alemania" },
+    { "codigo_iso": "VN", "pais": "Vietnam", "perfil_alta": "vietnam-evisa" }
   ]
 }
