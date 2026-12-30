@@ -19,6 +19,7 @@ const argentinaDocumento = require('./argentina-migraciones-documentacion-turist
 const itamaraty = require('./itamaraty-qgrv');
 const consuladoChile = require('./consulado-chile-visas');
 const eurlexVisados = require('./eurlex-reglamento-visados');
+const embajadaTailandia = require('./embajada-tailandia-buenos-aires');
 
 class ErrorSinAdaptadorV2 extends Error {
   constructor(mensaje, incompatibilidades) {
@@ -38,7 +39,7 @@ function validarAdaptadorV2(a) {
   return a;
 }
 
-const ADAPTADORES_V2 = Object.freeze([checkmig, govukCheckUkVisa, auswaertigesAmt, govukFrontera, embajadaItalia, comisionEtias, argentinaVisa, argentinaDocumento, itamaraty, consuladoChile, eurlexVisados].map(validarAdaptadorV2));
+const ADAPTADORES_V2 = Object.freeze([checkmig, govukCheckUkVisa, auswaertigesAmt, govukFrontera, embajadaItalia, comisionEtias, argentinaVisa, argentinaDocumento, itamaraty, consuladoChile, eurlexVisados, embajadaTailandia].map(validarAdaptadorV2));
 
 function elegirAdaptadorV2(propuesta, adaptadores = ADAPTADORES_V2) {
   const evaluados = adaptadores.map(validarAdaptadorV2).map(a => ({ a, c: a.compatibilidad(propuesta) }));
