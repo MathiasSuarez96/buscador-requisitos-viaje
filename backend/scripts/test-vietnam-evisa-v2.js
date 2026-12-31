@@ -143,7 +143,7 @@ const CUERPO = '<div class="vnat-art-body article-body">';
       CICLO_V2_AUTORIZACION_JSON: JSON.stringify(politicas.map(politica => ({ politica, autorizada_por: 'persona.autorizante', autorizada_en: new Date(Date.now() - 60_000).toISOString(), vence_en: new Date(Date.now() + 86_400_000).toISOString() }))) });
     const TODAS = [...new Set([...PERFILES.map(clavePolitica), ...POLITICAS_ALTA])];
     const autAlta = e => R.leerAutorizacion(e, new Date(), POLITICA_ALTA).autorizacion !== null;
-    assert.deepEqual([autAlta(env(TODAS.filter(p => p !== POLITICA_ALTA))), autAlta(env([POLITICA_ALTA]))], [false, true], 'ninguna otra política habilita el alta');
+    assert.deepEqual([TODAS.filter(p => p !== POLITICA_ALTA).some(p => autAlta(env([p]))), autAlta(env([POLITICA_ALTA]))], [false, true], 'ninguna otra política habilita el alta');
     const habilitados = p => PERFILES.filter(x => R.cargarConfigCicloReal(env([p]), new Date(), { perfil: x.nombre }).politica_habilitada);
     assert.deepEqual([POLITICA, POLITICA_PAS, POLITICA_ALTA].map(habilitados), [[vnVisa], [vnPasaporte], []], 'cada política habilita solo su requisito');
 

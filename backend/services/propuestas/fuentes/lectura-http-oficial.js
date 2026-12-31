@@ -56,14 +56,15 @@ async function leerCuerpoLimitado(res, maximo) {
  * cabecera HTTP estándar «connection: close». Por defecto no se envía (comportamiento de siempre). Lo usa
  * Itamaraty: desde el runner de GitHub, la segunda consulta por la conexión reutilizada recibe
  * ECONNRESET (docs/diagnostico-red-itamaraty.md). No cambia TLS, el agente ni el host.
- * contenido: 'html' (por defecto, como siempre), 'json' o 'pdf'. Cada uno exige SU content-type; si no
+ * contenido: 'html' (por defecto, como siempre), 'json', 'pdf' o 'png'. Cada uno exige SU content-type; si no
  * coincide, el motivo sigue siendo 'no_html' (código cerrado de H3.3: «no es el contenido esperado»).
- * El PDF se devuelve en latin1 (un carácter por byte: no se pierde ningún byte del original).
+ * El PDF y el PNG se devuelven en latin1 (un carácter por byte: no se pierde ningún byte del original).
  */
 const CONTENIDOS = Object.freeze({
   html: { accept: 'text/html', tipo: /^text\/html\b/i, decodificar: b => new TextDecoder('utf-8').decode(b) },
   json: { accept: 'application/json', tipo: /^application\/json\b/i, decodificar: b => new TextDecoder('utf-8').decode(b) },
-  pdf: { accept: 'application/pdf', tipo: /^application\/pdf\b/i, decodificar: b => Buffer.from(b).toString('latin1') }
+  pdf: { accept: 'application/pdf', tipo: /^application\/pdf\b/i, decodificar: b => Buffer.from(b).toString('latin1') },
+  png: { accept: 'image/png', tipo: /^image\/png\b/i, decodificar: b => Buffer.from(b).toString('latin1') }
 });
 async function leerPaginaOficial({ url: inicial, hosts, agente, timeoutMs = 20000, bytesMaximos = 3 * 1024 * 1024,
   fetch: f = globalThis.fetch, ahora = () => new Date(), contenido = 'html', conexionNueva = false }) {

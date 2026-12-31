@@ -40,6 +40,8 @@ class ErrorObjetivoCiclo extends Error {}
 // Política → perfiles que cubre (una política puede cubrir varios requisitos del mismo destino).
 const POLITICAS = Object.freeze(PERFILES.reduce((m, p) => ({ ...m, [clavePolitica(p)]: [...(m[clavePolitica(p)] ?? []), p] }), {}));
 const VIGENCIA_MAXIMA_MS = 90 * 24 * 60 * 60 * 1000;
+// 18 políticas cargadas al 30/12/2026 más las tres de Camboya (alta, visa y pasaporte).
+const MAXIMO_AUTORIZACIONES = 21;
 const IDENTIDADES_PILOTO = ['piloto.local', 'piloto-local'];
 const CLAVES_AUTORIZACION = ['autorizada_en', 'autorizada_por', 'politica', 'vence_en'];
 const esTexto = v => typeof v === 'string' && v.trim() !== '' && v === v.trim() && v.length <= 120 && !/[\x00-\x1f]/.test(v);
@@ -67,7 +69,7 @@ function leerAutorizacion(env, ahora, clave) {
   let crudo;
   try { crudo = JSON.parse(env.CICLO_V2_AUTORIZACION_JSON); } catch { falla('CICLO_V2_AUTORIZACION_JSON no es JSON.'); }
   const lista = Array.isArray(crudo) ? crudo : [crudo];
-  if (lista.length === 0 || lista.length > 20) falla('la lista de autorizaciones debe tener entre 1 y 20 entradas.');
+  if (lista.length === 0 || lista.length > MAXIMO_AUTORIZACIONES) falla(`la lista de autorizaciones debe tener entre 1 y ${MAXIMO_AUTORIZACIONES} entradas.`);
   for (const a of lista) {
     if (a === null || typeof a !== 'object' || Array.isArray(a) || Object.keys(a).sort().join(',') !== CLAVES_AUTORIZACION.join(',')) falla(`la autorización debe tener exactamente ${CLAVES_AUTORIZACION.join(', ')}.`);
     // Las políticas de alta (scripts/alta-destinos-v1.js) conviven en la misma variable.
@@ -135,5 +137,5 @@ async function prepararEjecucionReal(config, { conexion, usuariosAutenticados, f
   };
 }
 
-module.exports = { ErrorConfiguracionCiclo, ErrorObjetivoCiclo, POLITICAS, IDENTIDADES_PILOTO, cargarBaseCiclo, leerAutorizacion,
+module.exports = { ErrorConfiguracionCiclo, ErrorObjetivoCiclo, POLITICAS, MAXIMO_AUTORIZACIONES, IDENTIDADES_PILOTO, cargarBaseCiclo, leerAutorizacion,
   cargarConfigCicloReal, prepararEjecucionReal };
